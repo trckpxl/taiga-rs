@@ -11,9 +11,10 @@ Taiga automatically detects the anime videos you watch on your computer and
 synchronizes your progress with **[AniList](https://anilist.co)** and
 **[MyAnimeList](https://myanimelist.net)**.
 
-> Status: **Phase 0 scaffold** — workspace, CI and release pipeline are in
-> place; the UI shell runs on all three platforms. Features land in phases
-> (see Roadmap).
+> Status: **Phase 2 in progress** — domain models, SQLite storage with a
+> v1 XML importer, and the AniList/MyAnimeList API clients (OAuth2 +
+> GraphQL/REST) are done; sync orchestration, recognition and UI land in
+> later phases (see Roadmap).
 
 ## Design decisions
 
@@ -88,7 +89,8 @@ and publishes them to a GitHub Release with auto-generated notes.
 
 - [ ] **Phase 0** — Workspace, CI, release pipeline, UI shell ✅
 - [x] **Phase 1** — Domain models, SQLite schema, v1 XML importer
-- [ ] **Phase 2** — AniList + MyAnimeList sync (OAuth2, GraphQL/REST, sync queue)
+- [ ] **Phase 2** — AniList + MyAnimeList sync: service clients ✅ (OAuth2
+      implicit/PKCE, GraphQL, REST v2); sync queue + orchestration pending
 - [ ] **Phase 3** — Recognition engine (`anitomy-ng`), scanning, playback detection
 - [ ] **Phase 4** — Full UI: library table, dialogs, tray icon, OAuth flows
 - [ ] **Phase 5** — Feeds/torrents, stats, Discord Rich Presence, themes
