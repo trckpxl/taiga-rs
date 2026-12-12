@@ -1,7 +1,13 @@
-//! Persistence layer for Taiga.
-//!
-//! Will hold the SQLite schema (library, history, settings, sync queue) and
-//! an importer that migrates data from Taiga v1's XML files
-//! (`settings.xml`, `anime.xml`, `history.xml`).
+//! SQLite-backed storage for Taiga.
 
-// Placeholder: schema and importer land in Fase 1 of the migration plan.
+mod database;
+mod error;
+mod import;
+mod schema;
+
+pub use database::Database;
+pub use import::{
+    ImportReport, import_v1_directory, parse_anime_database, parse_history, parse_library,
+};
+
+pub use crate::error::{Error, Result};

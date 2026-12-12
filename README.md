@@ -35,6 +35,22 @@ crates/
 └── taiga-app       # egui/glow desktop application (binary: `taiga`)
 ```
 
+## Migrating from Taiga v1
+
+If you have existing Taiga v1 data (Windows: `%APPDATA%\Taiga\data`), import
+it into the new SQLite database:
+
+```sh
+cargo run -p taiga-storage --example import_v1 -- \
+    "%APPDATA%/Taiga/data" "./taiga.sqlite"
+```
+
+The importer reads v1's `db/anime.xml` (metadata cache) and every
+`user/<account>/anime.xml` + `history.xml` (library, watch history, pending
+sync queue). It is idempotent — re-running it does not duplicate rows — and
+finishes with an integrity check that every library/history row resolves to
+a cached anime.
+
 ## Building
 
 Requires Rust 1.95+ (`rustup update stable`).
@@ -71,7 +87,7 @@ and publishes them to a GitHub Release with auto-generated notes.
 ## Roadmap
 
 - [ ] **Phase 0** — Workspace, CI, release pipeline, UI shell ✅
-- [ ] **Phase 1** — Domain models, SQLite schema, v1 XML importer
+- [x] **Phase 1** — Domain models, SQLite schema, v1 XML importer
 - [ ] **Phase 2** — AniList + MyAnimeList sync (OAuth2, GraphQL/REST, sync queue)
 - [ ] **Phase 3** — Recognition engine (`anitomy-ng`), scanning, playback detection
 - [ ] **Phase 4** — Full UI: library table, dialogs, tray icon, OAuth flows

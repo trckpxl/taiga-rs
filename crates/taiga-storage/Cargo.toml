@@ -7,5 +7,15 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 
+[dependencies]
+taiga-core = { workspace = true }
+
+rusqlite = { version = "0.44", features = ["bundled"] }
+roxmltree = "0.21"
+thiserror = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"
+
 [lints]
 workspace = true
