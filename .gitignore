@@ -1,0 +1,19 @@
+# Rust
+/target
+**/*.rs.bk
+
+# Cargo lockfile is committed for binaries (workspace root has no lib),
+# but keep it out of packaged release sources if ever needed
+# (Cargo.lock is intentionally tracked — see README)
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+/.idea
+/.vscode
+*.swp
+
+# Local env
+.env

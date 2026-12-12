@@ -1,0 +1,11 @@
+[package]
+name = "taiga-storage"
+description = "SQLite persistence for Taiga (library, history, settings) plus the Taiga v1 XML importer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true

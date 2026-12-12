@@ -1,0 +1,14 @@
+# Normalize line endings: LF in the repository, everywhere.
+* text=auto
+
+# Workflows must stay LF (GitHub Actions parses YAML strictly).
+*.yml text eol=lf
+*.yaml text eol=lf
+
+# Rust sources stay LF for rustfmt consistency.
+*.rs text eol=lf
+*.toml text eol=lf
+
+# Binary files
+*.png binary
+*.ico binary

@@ -1,0 +1,39 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/trckpxl/taiga-rs"
+rust-version = "1.95"
+
+[workspace.dependencies]
+taiga-core = { path = "crates/taiga-core" }
+
+# GUI: eframe with the glow (OpenGL) backend only.
+# `wgpu` is deliberately excluded: it roughly doubles the binary size and
+# significantly increases idle memory usage compared to glow.
+eframe = { version = "0.38", default-features = false, features = [
+    "glow",
+    "default_fonts",
+    "clipboard",
+    "x11",
+    "wayland",
+] }
+egui = "0.38"
+
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
