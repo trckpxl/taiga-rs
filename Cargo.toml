@@ -14,15 +14,27 @@ taiga-core = { path = "crates/taiga-core" }
 
 # GUI: eframe with the glow (OpenGL) backend only.
 # `wgpu` is deliberately excluded: it roughly doubles the binary size and
-# significantly increases idle memory usage compared to glow.
+# significantly increases idle memory usage compared to glow
+# (measured: glow 96 MB / 6.5 MB binary vs wgpu 350 MB / 12.5 MB binary).
+# `wgpu_no_default_features` from other egui apps is also unnecessary here:
+# it still compiles the wgpu crates without adding anything for a glow-only app.
 eframe = { version = "0.38", default-features = false, features = [
     "glow",
     "default_fonts",
+    # Load system fonts on demand for glyphs the bundled fonts lack
+    # (CJK titles would otherwise render as tofu boxes).
+    "system_fonts",
+    # Let egui hyperlinks open the browser (OAuth flows, anime pages).
+    "links",
     "clipboard",
+    # Accessibility: screen reader support (part of eframe's defaults).
+    "accesskit",
+    # Persist window position/size between sessions.
+    "persistence",
     "x11",
     "wayland",
 ] }
-egui = "0.38"
+egui = { version = "0.38", features = ["monochrome_emoji_fonts"] }
 
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
