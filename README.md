@@ -11,10 +11,12 @@ Taiga automatically detects the anime videos you watch on your computer and
 synchronizes your progress with **[AniList](https://anilist.co)** and
 **[MyAnimeList](https://myanimelist.net)**.
 
-> Status: **Phase 2 complete** — domain models, SQLite storage with a
-> v1 XML importer, AniList/MyAnimeList API clients (OAuth2 + GraphQL/REST)
-> and the sync engine (library pull + queue flush) are done. Recognition
-> and UI land in later phases (see Roadmap).
+> Status: **Phase 3 complete** - the recognition engine is in: Anitomy-based
+> filename parsing, title scoring against the anime database, anime
+> relations, validation, and the directory scanner that records which
+> episodes are on disk. Playback/streaming detection is behind a trait with
+> a no-op implementation until a platform backend lands. The UI comes next
+> (see Roadmap).
 
 ## Design decisions
 
@@ -88,12 +90,13 @@ and publishes them to a GitHub Release with auto-generated notes.
 
 ## Roadmap
 
-- [ ] **Phase 0** — Workspace, CI, release pipeline, UI shell ✅
+- [x] **Phase 0** — Workspace, CI, release pipeline, UI shell
 - [x] **Phase 1** — Domain models, SQLite schema, v1 XML importer
 - [x] **Phase 2** — AniList + MyAnimeList sync: service clients (OAuth2
       implicit/PKCE, GraphQL, REST v2) and the sync engine (library pull,
       ordered queue flush with per-event acknowledgement)
-- [ ] **Phase 3** — Recognition engine (`anitomy-ng`), scanning, playback detection
+- [x] **Phase 3** — Recognition engine (`anitomy-ng`): parsing, scoring,
+      relations, validation, library scanning and availability tracking
 - [ ] **Phase 4** — Full UI: library table, dialogs, tray icon, OAuth flows
 - [ ] **Phase 5** — Feeds/torrents, stats, Discord Rich Presence, themes
 - [ ] **Spike** — AniDB HTTP+UDP feasibility (rate limits, MyList writes)

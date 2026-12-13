@@ -9,3 +9,14 @@ rust-version.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+anitomy-ng = { version = "1.0", default-features = false }
+taiga-core = { workspace = true }
+
+regex = "1"
+unicode-general-category = "1"
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+tempfile = "3"
