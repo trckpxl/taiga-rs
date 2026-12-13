@@ -14,9 +14,8 @@ use crate::service::{EntryUpdate, LibraryItem, Service};
 use taiga_core::{Anime, LibraryEntry, ServiceId};
 
 use types::{
-    AnimeListResponse, AnimeNode, ListStatusResponse, SearchResponse, UserResponse,
-    list_object_to_item, list_status_to_entry, my_status_to_mal, node_to_anime, score_to_mal,
-    trim_zero_date,
+    AnimeListResponse, AnimeNode, ListStatus, SearchResponse, UserResponse, list_object_to_item,
+    list_status_to_entry, my_status_to_mal, node_to_anime, score_to_mal, trim_zero_date,
 };
 
 const MAL_API: &str = "https://api.myanimelist.net/v2";
@@ -56,7 +55,7 @@ impl MalClient {
     /// Reads the authenticated account's name via `users/@me`.
     pub fn fetch_username(&self) -> Result<String> {
         let url = format!("{MAL_API}/users/@me?fields=id,name");
-        let response: UserResponse = self.get_json(&url)?;
+        let response: UserResponse = self.with_token(|token| self.http.get(&url, Some(token)))?;
         response
             .name
             .filter(|name| !name.is_empty())
@@ -91,31 +90,10 @@ impl MalClient {
         }
     }
 
-    /// Authenticated `GET` that deserializes the JSON body into `T`.
-    fn get_json<T: serde::de::DeserializeOwned>(&self, url: &str) -> Result<T> {
-        self.with_token(|token| {
-            let value = self.http.get(url, Some(token))?;
-            Ok(serde_json::from_value(value)?)
-        })
-    }
-
-    /// Authenticated form `PATCH` that deserializes the JSON body into `T`.
-    fn patch_json<T: serde::de::DeserializeOwned>(
-        &self,
-        url: &str,
-        fields: &[(&str, &str)],
-    ) -> Result<T> {
-        self.with_token(|token| {
-            let value = self.http.patch_form(url, token, fields)?;
-            Ok(serde_json::from_value(value)?)
-        })
-    }
-
-    fn animelist_url(username: &str, offset: u32) -> String {
-        // The `list_status{...}` part needs literal braces in the query.
-        let fields = format!("{ANIME_FIELDS},list_status{{{LIST_STATUS_FIELDS}}}");
+    fn animelist_url(offset: u32) -> String {
         format!(
-            "{MAL_API}/users/{username}/animelist?limit=1000&offset={offset}&nsfw=true&fields={fields}"
+            "{MAL_API}/users/{{username}}/animelist?limit=1000&offset={offset}&nsfw=true\
+             &fields={ANIME_FIELDS},list_status{{{LIST_STATUS_FIELDS}}}"
         )
     }
 }
@@ -130,11 +108,12 @@ impl Service for MalClient {
     }
 
     fn fetch_library(&self) -> Result<Vec<LibraryItem>> {
-        let mut url = Self::animelist_url(&self.username, 0);
+        let mut url = Self::animelist_url(0).replace("{username}", &self.username);
         let mut items = Vec::new();
 
         loop {
-            let page: AnimeListResponse = self.get_json(&url)?;
+            let page: AnimeListResponse =
+                self.with_token(|token| self.http.get(&url, Some(token)))?;
             for object in page.data {
                 if let Some(item) = list_object_to_item(object) {
                     items.push(item);
@@ -151,7 +130,7 @@ impl Service for MalClient {
     fn fetch_anime(&self, id: &str) -> Result<Anime> {
         let id = parse_id(id)?;
         let url = format!("{MAL_API}/anime/{id}?fields={ANIME_FIELDS}");
-        let node: AnimeNode = self.get_json(&url)?;
+        let node: AnimeNode = self.with_token(|token| self.http.get(&url, Some(token)))?;
         Ok(node_to_anime(node))
     }
 
@@ -163,7 +142,8 @@ impl Service for MalClient {
             .append_pair("nsfw", "true")
             .append_pair("fields", ANIME_FIELDS);
 
-        let response: SearchResponse = self.get_json(url.as_str())?;
+        let response: SearchResponse =
+            self.with_token(|token| self.http.get(url.as_str(), Some(token)))?;
         Ok(response
             .data
             .into_iter()
@@ -210,11 +190,9 @@ impl Service for MalClient {
         let fields: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
 
         let url = format!("{MAL_API}/anime/{anime_id}/my_list_status");
-        let response: ListStatusResponse = self.patch_json(&url, &fields)?;
-        let status = response
-            .list_status
-            .ok_or_else(|| Error::Service("my_list_status update returned nothing".into()))?;
-        Ok(list_status_to_entry(&status, &anime_id.to_string()))
+        let response: ListStatus =
+            self.with_token(|token| self.http.patch_form(&url, token, &fields))?;
+        Ok(list_status_to_entry(&response, &anime_id.to_string()))
     }
 
     fn delete_entry(&self, anime_id: &str, _entry_id: Option<&str>) -> Result<()> {
@@ -258,7 +236,7 @@ mod tests {
 
     #[test]
     fn animelist_url_embeds_fields_and_paging() {
-        let url = MalClient::animelist_url("trckpxl", 1000);
+        let url = MalClient::animelist_url(1000).replace("{username}", "trckpxl");
         assert!(url.contains("users/trckpxl/animelist"));
         assert!(url.contains("offset=1000"));
         assert!(url.contains("list_status{comments,finish_date"));

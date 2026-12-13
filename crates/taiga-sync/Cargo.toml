@@ -1,0 +1,17 @@
+[package]
+name = "taiga-sync"
+description = "Library synchronization engine: service downloads and sync-queue flushes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+taiga-core = { workspace = true }
+taiga-storage = { workspace = true }
+taiga-services = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

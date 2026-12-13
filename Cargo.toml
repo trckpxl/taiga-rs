@@ -11,6 +11,8 @@ rust-version = "1.95"
 
 [workspace.dependencies]
 taiga-core = { path = "crates/taiga-core" }
+taiga-storage = { path = "crates/taiga-storage" }
+taiga-services = { path = "crates/taiga-services" }
 
 # GUI: eframe with the glow (OpenGL) backend only.
 # `wgpu` is deliberately excluded: it roughly doubles the binary size and

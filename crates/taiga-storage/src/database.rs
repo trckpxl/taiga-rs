@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use rusqlite::{Connection, params};
-use taiga_core::{Anime, HistoryItem, LibraryEntry, QueueItem, ServiceId};
+use taiga_core::{Anime, HistoryItem, LibraryEntry, MyStatus, QueueItem, QueueMode, ServiceId};
 
 use crate::error::Result;
 use crate::schema::{SCHEMA, SCHEMA_VERSION};
@@ -273,6 +273,54 @@ impl Database {
         self.count("library")
     }
 
+    /// Reads one account's library entry for `anime_id`, if present.
+    pub fn find_library(
+        &self,
+        service: ServiceId,
+        username: &str,
+        anime_id: &str,
+    ) -> Result<Option<LibraryEntry>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT library_id, progress, date_start, date_end, score, status,
+                    private, rewatched_times, rewatching, rewatching_ep, notes,
+                    last_updated
+             FROM library
+             WHERE service = ?1 AND username = ?2 AND anime_id = ?3",
+        )?;
+        let mut rows = stmt.query(params![service.slug(), username, anime_id])?;
+        let Some(row) = rows.next()? else {
+            return Ok(None);
+        };
+
+        Ok(Some(LibraryEntry {
+            service,
+            anime_id: anime_id.to_string(),
+            library_id: row.get(0)?,
+            progress: clamp_u32(row.get::<_, i64>(1)?),
+            date_start: row.get(2)?,
+            date_end: row.get(3)?,
+            score: clamp_u32(row.get::<_, i64>(4)?),
+            status: MyStatus::from_v1(row.get::<_, i64>(5)? as i32),
+            private: row.get::<_, i64>(6)? != 0,
+            rewatched_times: clamp_u32(row.get::<_, i64>(7)?),
+            rewatching: row.get::<_, i64>(8)? != 0,
+            rewatching_ep: clamp_u32(row.get::<_, i64>(9)?),
+            notes: row.get(10)?,
+            last_updated: row.get(11)?,
+        }))
+    }
+
+    /// Removes an account's library entry (after a successful remote
+    /// delete).
+    pub fn delete_library(&self, service: ServiceId, username: &str, anime_id: &str) -> Result<()> {
+        self.conn.execute(
+            "DELETE FROM library
+             WHERE service = ?1 AND username = ?2 AND anime_id = ?3",
+            params![service.slug(), username, anime_id],
+        )?;
+        Ok(())
+    }
+
     // -------------------------------------------------------------- history
 
     /// Appends a history item, ignoring exact duplicates (the UNIQUE index
@@ -335,6 +383,58 @@ impl Database {
     /// Number of queued sync events (test helper).
     pub fn queue_count(&self) -> Result<usize> {
         self.count("sync_queue")
+    }
+
+    /// Reads an account's pending sync events in application order
+    /// (creation time, then insertion order).
+    ///
+    /// Each item is returned with its `sync_queue.id` so the caller can
+    /// remove it after a successful flush ([`Database::delete_queue_item`]).
+    pub fn list_queue(&self, service: ServiceId, username: &str) -> Result<Vec<(i64, QueueItem)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, anime_id, mode, time, episode, score, status,
+                    enable_rewatching, rewatched_times, notes, date_start, date_finish
+             FROM sync_queue
+             WHERE service = ?1 AND username = ?2
+             ORDER BY time, id",
+        )?;
+        let mut rows = stmt.query(params![service.slug(), username])?;
+
+        let mut items = Vec::new();
+        while let Some(row) = rows.next()? {
+            let mode = match row.get::<_, String>(2)?.as_str() {
+                "add" => QueueMode::Add,
+                "delete" => QueueMode::Delete,
+                _ => QueueMode::Update,
+            };
+            items.push((
+                row.get::<_, i64>(0)?,
+                QueueItem {
+                    service,
+                    anime_id: row.get(1)?,
+                    mode,
+                    time: row.get(3)?,
+                    episode: row.get::<_, Option<i64>>(4)?.map(clamp_u32),
+                    score: row.get::<_, Option<i64>>(5)?.map(clamp_u32),
+                    status: row
+                        .get::<_, Option<i64>>(6)?
+                        .map(|v| MyStatus::from_v1(v as i32)),
+                    enable_rewatching: row.get::<_, Option<i64>>(7)?.map(|v| v != 0),
+                    rewatched_times: row.get::<_, Option<i64>>(8)?.map(clamp_u32),
+                    notes: row.get(9)?,
+                    date_start: row.get(10)?,
+                    date_finish: row.get(11)?,
+                },
+            ));
+        }
+        Ok(items)
+    }
+
+    /// Removes one queued sync event after it has been applied.
+    pub fn delete_queue_item(&self, id: i64) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM sync_queue WHERE id = ?1", params![id])?;
+        Ok(())
     }
 
     /// Checks that every `library`/`history` row can be resolved to a cached
@@ -463,6 +563,11 @@ fn split_list(value: &str) -> Vec<String> {
         .filter(|s| !s.is_empty())
         .map(str::to_string)
         .collect()
+}
+
+/// Clamps a possibly negative SQLite integer into `u32` range.
+fn clamp_u32(value: i64) -> u32 {
+    value.clamp(0, u32::MAX as i64) as u32
 }
 
 #[cfg(test)]

@@ -26,7 +26,11 @@ impl HttpClient {
         Self { agent }
     }
 
-    pub(crate) fn get(&self, url: &str, token: Option<&str>) -> Result<Value> {
+    pub(crate) fn get<T: serde::de::DeserializeOwned>(
+        &self,
+        url: &str,
+        token: Option<&str>,
+    ) -> Result<T> {
         let mut request = self.agent.get(url);
         if let Some(token) = token {
             request = request.header("Authorization", format!("Bearer {token}"));
@@ -34,7 +38,12 @@ impl HttpClient {
         finish(request.call())
     }
 
-    pub(crate) fn post_json(&self, url: &str, token: Option<&str>, body: &Value) -> Result<Value> {
+    pub(crate) fn post_json<T: serde::de::DeserializeOwned>(
+        &self,
+        url: &str,
+        token: Option<&str>,
+        body: &Value,
+    ) -> Result<T> {
         let mut request = self
             .agent
             .post(url)
@@ -46,17 +55,21 @@ impl HttpClient {
     }
 
     /// `application/x-www-form-urlencoded` POST (OAuth token endpoint).
-    pub(crate) fn post_form(&self, url: &str, fields: &[(&str, &str)]) -> Result<Value> {
+    pub(crate) fn post_form<T: serde::de::DeserializeOwned>(
+        &self,
+        url: &str,
+        fields: &[(&str, &str)],
+    ) -> Result<T> {
         finish(self.agent.post(url).send_form(fields.iter().copied()))
     }
 
     /// `application/x-www-form-urlencoded` PATCH (MAL list updates).
-    pub(crate) fn patch_form(
+    pub(crate) fn patch_form<T: serde::de::DeserializeOwned>(
         &self,
         url: &str,
         token: &str,
         fields: &[(&str, &str)],
-    ) -> Result<Value> {
+    ) -> Result<T> {
         finish(
             self.agent
                 .patch(url)
@@ -65,19 +78,21 @@ impl HttpClient {
         )
     }
 
-    pub(crate) fn delete(&self, url: &str, token: &str) -> Result<Value> {
-        finish(
+    /// Discards the response body (MAL deletes answer with an empty body).
+    pub(crate) fn delete(&self, url: &str, token: &str) -> Result<()> {
+        let _: Value = finish(
             self.agent
                 .delete(url)
                 .header("Authorization", format!("Bearer {token}"))
                 .call(),
-        )
+        )?;
+        Ok(())
     }
 }
 
-fn finish(
+fn finish<T: serde::de::DeserializeOwned>(
     response: std::result::Result<ureq::http::Response<ureq::Body>, ureq::Error>,
-) -> Result<Value> {
+) -> Result<T> {
     let response = response.map_err(|e| Error::Http(e.to_string()))?;
     let status = response.status().as_u16();
     let body = response
@@ -87,7 +102,9 @@ fn finish(
 
     if (200..300).contains(&status) {
         if body.trim().is_empty() {
-            return Ok(Value::Null);
+            // `Value::Null` covers the empty-body case for `Value`
+            // callers; other targets (e.g. `()`) accept it too.
+            return Ok(serde_json::from_str("null")?);
         }
         return Ok(serde_json::from_str(&body)?);
     }

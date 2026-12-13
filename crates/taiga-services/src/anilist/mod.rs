@@ -161,10 +161,9 @@ impl AniListClient {
 
     fn gql<T: serde::de::DeserializeOwned>(&self, query: &str, variables: Value) -> Result<T> {
         let body = json!({ "query": query, "variables": variables });
-        let response = self
-            .http
-            .post_json(GRAPHQL_ENDPOINT, Some(&self.token), &body)?;
-        let parsed: GraphQlResponse<T> = serde_json::from_value(response)?;
+        let parsed: GraphQlResponse<T> =
+            self.http
+                .post_json(GRAPHQL_ENDPOINT, Some(&self.token), &body)?;
 
         if let Some(errors) = parsed.errors.filter(|errors| !errors.is_empty()) {
             let message = errors

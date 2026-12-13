@@ -3321,6 +3321,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "taiga-sync"
+version = "0.1.0"
+dependencies = [
+ "taiga-core",
+ "taiga-services",
+ "taiga-storage",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "taiga-track"
 version = "0.1.0"
 

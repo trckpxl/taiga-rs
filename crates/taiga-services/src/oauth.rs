@@ -89,7 +89,7 @@ pub fn mal_authorize_url(code_verifier: &str) -> String {
 /// Exchanges an authorization code for an access + refresh token pair.
 pub fn mal_exchange_code(code: &str, code_verifier: &str) -> Result<MalTokens> {
     let http = HttpClient::new();
-    let body = http.post_form(
+    let tokens: MalTokens = http.post_form(
         MAL_TOKEN_ENDPOINT,
         &[
             ("client_id", MAL_CLIENT_ID),
@@ -99,13 +99,13 @@ pub fn mal_exchange_code(code: &str, code_verifier: &str) -> Result<MalTokens> {
             ("code_verifier", code_verifier),
         ],
     )?;
-    parse_tokens(body)
+    validate_tokens(tokens)
 }
 
 /// Exchanges a refresh token for a fresh access token pair.
 pub fn mal_refresh(refresh_token: &str) -> Result<MalTokens> {
     let http = HttpClient::new();
-    let body = http.post_form(
+    let tokens: MalTokens = http.post_form(
         MAL_TOKEN_ENDPOINT,
         &[
             ("client_id", MAL_CLIENT_ID),
@@ -113,11 +113,10 @@ pub fn mal_refresh(refresh_token: &str) -> Result<MalTokens> {
             ("refresh_token", refresh_token),
         ],
     )?;
-    parse_tokens(body)
+    validate_tokens(tokens)
 }
 
-fn parse_tokens(body: serde_json::Value) -> Result<MalTokens> {
-    let tokens: MalTokens = serde_json::from_value(body)?;
+fn validate_tokens(tokens: MalTokens) -> Result<MalTokens> {
     if tokens.access_token.is_empty() {
         return Err(Error::Auth(
             "token endpoint returned no access token".into(),
@@ -172,7 +171,8 @@ mod tests {
             "access_token": "abc123",
             "refresh_token": "def456"
         });
-        let tokens = parse_tokens(body).unwrap();
+        let tokens: MalTokens = serde_json::from_value(body).unwrap();
+        let tokens = validate_tokens(tokens).unwrap();
         assert_eq!(tokens.access_token, "abc123");
         assert_eq!(tokens.refresh_token.as_deref(), Some("def456"));
         assert_eq!(tokens.expires_in, Some(3600));
@@ -181,6 +181,7 @@ mod tests {
     #[test]
     fn rejects_empty_access_token() {
         let body = serde_json::json!({"token_type": "Bearer", "access_token": ""});
-        assert!(matches!(parse_tokens(body), Err(Error::Auth(_))));
+        let tokens: MalTokens = serde_json::from_value(body).unwrap();
+        assert!(matches!(validate_tokens(tokens), Err(Error::Auth(_))));
     }
 }

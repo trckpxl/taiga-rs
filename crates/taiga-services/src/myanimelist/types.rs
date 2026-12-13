@@ -6,6 +6,8 @@
 //! (`TranslateMyRatingFrom`/`To`: 0..10 ↔ 0..100 by ×10) and its date
 //! padding (`2011` → `2011-00-00`).
 
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 use taiga_core::{AgeRating, Anime, LibraryEntry, MyStatus, SeriesStatus, SeriesType, ServiceId};
 
@@ -112,7 +114,7 @@ pub(super) struct AnimeListResponse {
 #[derive(Debug, Deserialize)]
 pub(super) struct AnimeListObject {
     pub node: AnimeNode,
-    #[serde(rename = "list_status", default)]
+    #[serde(default)]
     pub list_status: Option<ListStatus>,
 }
 
@@ -120,12 +122,6 @@ pub(super) struct AnimeListObject {
 pub(super) struct SearchResponse {
     #[serde(default)]
     pub data: Vec<AnimeListObject>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-pub(super) struct ListStatusResponse {
-    #[serde(rename = "list_status", default)]
-    pub list_status: Option<ListStatus>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -147,7 +143,7 @@ pub(super) fn list_object_to_item(object: AnimeListObject) -> Option<LibraryItem
 
 /// Maps an anime node onto [`Anime`].
 pub(super) fn node_to_anime(node: AnimeNode) -> Anime {
-    let mut ids = std::collections::BTreeMap::new();
+    let mut ids = BTreeMap::new();
     ids.insert(ServiceId::MyAnimeList, node.id.to_string());
 
     let (genres, studios) = split_names(node.genres, node.studios);
